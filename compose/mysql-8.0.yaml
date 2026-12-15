@@ -1,0 +1,27 @@
+name: "mysql-ldap-sync"
+
+services:
+
+  glauth:
+    image: docker.io/glauth/glauth:v2.4.0
+    ports:
+      - "3893:3893"
+    volumes:
+      - ../tests/_configs/glauth.cfg:/app/config/config.cfg
+
+  mysql:
+    image: docker.io/percona/percona-server:8.0
+    platform: "linux/amd64"
+    command:
+      - --activate-all-roles-on-login=ON
+      - --plugin-load-add=authentication_ldap_simple.so
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD}
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--port=3306"]
+      interval: 5s
+      timeout: 5s
+      retries: 10

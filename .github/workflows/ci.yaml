@@ -1,0 +1,121 @@
+# Copyright 2026 Canonical Ltd.
+# See LICENSE file for licensing details.
+name: Tests
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  lint-workflows:
+    name: Lint workflows
+    uses: canonical/data-platform-workflows/.github/workflows/lint_workflows.yaml@v56
+    permissions:
+      contents: read
+
+  lint:
+    name: "Lint"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "Install binaries"
+        run: |
+          sudo apt update
+          sudo apt install libldap2-dev
+          sudo apt install libsasl2-dev
+      - name: "Set up Python"
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - name: "Install poetry & tox"
+        run: |
+          pipx install poetry
+          pipx install tox
+      - name: "Run linters"
+        run: tox run -e lint
+
+  test-unit:
+    name: "Run unit tests"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "Install binaries"
+        run: |
+          sudo apt update
+          sudo apt install libldap2-dev
+          sudo apt install libsasl2-dev
+      - name: "Set up Python"
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - name: "Install poetry & tox"
+        run: |
+          pipx install poetry
+          pipx install tox
+      - name: "Run tests"
+        run: tox run -e unit
+
+  test-integration:
+    name: "Run integration tests"
+    needs:
+      - lint-workflows
+      - lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mysql: { version: "8.0" }
+          - mysql: { version: "8.4" }
+    env:
+      GLAUTH_USERNAME: cn=serviceuser,ou=svcaccts,dc=glauth,dc=com
+      GLAUTH_PASSWORD: dogood
+      MYSQL_DATABASE: mysql
+      MYSQL_USERNAME: root
+      MYSQL_PASSWORD: root_pass
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "Install binaries"
+        run: |
+          sudo apt update
+          sudo apt install libldap2-dev
+          sudo apt install libsasl2-dev
+      - name: "Set up Compose"
+        uses: docker/setup-compose-action@v2
+      - name: "Set up Python"
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - name: "Install poetry & tox"
+        run: |
+          pipx install poetry
+          pipx install tox
+      - name: "Start services"
+        run: docker compose -f compose/mysql-${{ matrix.mysql.version }}.yaml up --wait
+      - name: "Run tests"
+        run: tox run -e integration
+      - name: "Stop services"
+        run: docker compose -f compose/mysql-${{ matrix.mysql.version }}.yaml down
