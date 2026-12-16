@@ -5,11 +5,14 @@ The format is based on [Keep a Changelog][docs-changelog], and the version adher
 
 
 ## Unreleased
+
+## [0.1.0][changes-0.1.0] - 2026-12-16
 ### Added
 - Initial functionality.
 - Initial test suite.
 - Initial documentation.
 
 
+[changes-0.1.0]: https://github.com/canonical/mysql-ldap-sync/releases/tag/0.1.0
 [docs-changelog]: https://keepachangelog.com/en/1.0.0/
 [docs-semver]: https://semver.org/spec/v2.0.0.html
